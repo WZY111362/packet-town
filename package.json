@@ -1,0 +1,18 @@
+{
+  "name": "packet-town",
+  "version": "1.0.0",
+  "description": "网络小镇 · 数据包快递员 —— 基于《计算机网络》实验指导书的 3D 联机教学小游戏",
+  "main": "server/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "keywords": ["three.js", "webgl", "shader", "websocket", "sqlite", "计算机网络", "game"],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0",
+    "three": "^0.170.0"
+  }
+}

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>网络小镇 · 数据包快递员</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/minigames.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene"></canvas>
+
+    <!-- 加载画面 -->
+    <div id="loading" class="screen">
+      <div class="loading-card">
+        <div class="loading-logo">🌐</div>
+        <h1>网络小镇</h1>
+        <p class="subtitle">数据包快递员 · Packet Courier</p>
+        <div class="loading-bar"><div id="loading-fill"></div></div>
+        <p id="loading-text">正在构建网络世界…</p>
+      </div>
+    </div>
+
+    <!-- 主封面 -->
+    <div id="main-cover" class="screen hidden">
+      <div class="cover-bg-orbs">
+        <span class="cover-orb o1"></span><span class="cover-orb o2"></span><span class="cover-orb o3"></span>
+        <span class="cover-orb o4"></span><span class="cover-orb o5"></span>
+      </div>
+      <div class="cover-content">
+        <div class="cover-logo-wrap">
+          <div class="cover-logo-ring"></div>
+          <div class="cover-logo">🌐</div>
+        </div>
+        <h1 class="cover-title">网络小镇</h1>
+        <p class="cover-en">PACKET COURIER</p>
+        <p class="cover-slogan">穿梭 3D 网络世界，闯过 8 大实验关卡，成为网络大师！</p>
+        <div class="cover-landmarks">
+          <span title="拓扑塔">🌐</span><span title="命令市集">🔗</span><span title="VLAN花园">🧺</span>
+          <span title="IP街区">🐑</span><span title="路由车站">🧭</span><span title="DHCP喷泉">💧</span>
+          <span title="DNS钟楼">🌸</span><span title="ACL城门">🧤</span>
+        </div>
+        <div class="cover-tags">
+          <span>🕹️ 3D 自由探索</span><span>🧩 8 款趣味小游戏</span><span>🌍 多人联机</span><span>📦 紧急竞速</span>
+        </div>
+        <div class="cover-btns">
+          <button id="cover-enter-btn" class="cover-enter-btn">进入小镇 <span>▸</span></button>
+        </div>
+        <p class="cover-hint">WASD 移动 · 靠近地标按 E 挑战 · Enter 聊天</p>
+      </div>
+    </div>
+
+    <!-- 登录画面 -->
+    <div id="login" class="screen hidden">
+      <div class="login-card">
+        <div class="login-logo">🌐</div>
+        <h1>网络小镇</h1>
+        <p class="subtitle">基于《计算机网络》实验指导书的 3D 联机小游戏</p>
+        <label for="name-input">你的快递员昵称</label>
+        <input id="name-input" type="text" maxlength="12" placeholder="输入昵称" autocomplete="off" />
+        <button id="login-btn">进入小镇</button>
+        <p class="hint">WASD 移动 · 靠近地标按 E 挑战 · Enter 聊天</p>
+      </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div id="hud-left" class="panel">
+        <div class="player-name" id="hud-name">快递员</div>
+        <div class="stats-row">
+          <span class="stat"><span class="icon">🪙</span> <b id="hud-coins">0</b></span>
+          <span class="stat"><span class="icon">⭐</span> <b id="hud-xp">0</b></span>
+          <span class="stat"><span class="icon">🏅</span> <b id="hud-badges">0/8</b></span>
+        </div>
+        <div class="xp-bar"><div id="xp-fill"></div></div>
+      </div>
+
+      <div id="hud-right">
+        <div class="panel online-panel">
+          <span class="dot"></span> <span id="hud-online">1</span> 人在线
+        </div>
+        <div class="panel minimap-panel">
+          <canvas id="minimap" width="180" height="180"></canvas>
+        </div>
+        <div class="hud-buttons">
+          <button class="hud-btn" id="btn-leaderboard" title="排行榜">🏆</button>
+          <button class="hud-btn" id="btn-help" title="帮助">❓</button>
+        </div>
+      </div>
+
+      <!-- 交互提示 -->
+      <div id="interact-prompt" class="hidden">
+        <span class="key">E</span> <span id="interact-text">交互</span>
+      </div>
+
+      <!-- 竞速横幅 -->
+      <div id="relay-banner" class="hidden">
+        <div class="relay-icon">📦</div>
+        <div class="relay-body">
+          <div class="relay-title">紧急数据包！</div>
+          <div class="relay-desc">目标：<b id="relay-target">—</b> · 奖励 <b id="relay-reward">0</b> 🪙</div>
+          <div class="relay-timer"><div id="relay-timer-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- 聊天 -->
+      <div id="chat-panel" class="panel hidden">
+        <div id="chat-messages"></div>
+        <div class="chat-input-row">
+          <input id="chat-input" type="text" maxlength="120" placeholder="输入消息…  /name 可改名" />
+          <button id="chat-send">发送</button>
+        </div>
+      </div>
+      <div id="chat-hint">按 <b>Enter</b> 打开聊天</div>
+    </div>
+
+    <!-- 弹窗 -->
+    <div id="modal" class="screen hidden">
+      <div class="modal-card" id="modal-card"></div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast-container"></div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

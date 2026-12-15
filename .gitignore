@@ -1,0 +1,11 @@
+node_modules/
+data/*.db
+data/*.db-*
+.DS_Store
+*.log
+.vscode/
+deploy/
+_vh_description.txt
+_vh_note.txt
+shadertoy/
+site/
