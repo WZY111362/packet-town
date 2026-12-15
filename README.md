@@ -71,10 +71,24 @@ npm start
 
 如需联机测试，多开几个浏览器窗口（或无痕模式），每个窗口会以随机游客身份加入；也可以在聊天框输入 `/name 昵称` 修改名字。
 
+## 🌐 在线演示与自动部署
+
+- **GitHub 仓库**：<https://github.com/WZY111362/packet-town>
+- **GitHub Pages 在线试玩**：<https://wzy111362.github.io/packet-town/>
+- **VibeHub 在线试玩**：<https://gamesvibe.app/play/DXE9nz-yAi4DlzqvRae56>
+
+GitHub Pages 采用「分支发布」模式：向 `master` 分支推送后会自动重新构建并发布。根目录的 `index.html` 会跳转到 `public/`，页面的 CSS/JS/Three.js 均使用相对路径，因此在子路径下也能正常加载。
+
+静态托管没有后端 `/ws` 与 REST API，游戏会自动降级为单机模式（进度保存在浏览器本地），不会反复弹出联机错误。需要多人联机、排行榜和世界聊天时，请本地运行 `npm start`。
+
 ## 📁 项目结构
 
 ```
 packet-town/
+├── index.html            # Pages 入口（跳转到 public/）
+├── .nojekyll             # 禁用 Jekyll，保留下划线目录
+├── .github/
+│   └── workflows/        # Actions 部署工作流（需 workflow 权限）
 ├── server/
 │   ├── index.js          # Express + REST API + WebSocket 服务
 │   └── db.js             # node:sqlite 数据持久化
