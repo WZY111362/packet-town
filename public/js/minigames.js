@@ -1,22 +1,17 @@
 /**
- * 八大实验地标小游戏（小学生友好版）
- * 每个游戏玩法各不相同，但都围绕对应实验的网络知识点：
- *  1 拓扑塔   → 🌐 网络打地鼠（经典冒头玩法，敲中指定网络设备）
- *  2 命令市集 → 🔗 暗号连连看（中国经典暗号/名句上下句配对消除）
- *  3 VLAN花园 → 🧺 VLAN 分拣员（接住掉落的数据包到正确的桶）
- *  4 IP街区   → 🐑 IP 羊了个羊（三层叠牌三消，凑 3 张相同网段消除）
- *  5 路由车站 → 🧭 路由迷宫（方向键控制数据包走出迷宫）
- *  6 DHCP喷泉 → 💧 DHCP 接水大作战（移动水桶按 DORA 顺序接水滴，躲干扰包）
- *  7 DNS钟楼  → 🌸 花朵消消乐（相同花朵翻牌配对）
- *  8 ACL城门  → 🧤 ACL 守门员（自动射门，移动小手挡住每个足球不让进门）
+ * 计算机图形学 · 八大实验互动关卡
+ * 对应《计算机图形学》实验指导书八个实验，保留统一的 start(root, done) 架构：
+ *  1 变换塔     → 🔧 变换控制台（齐次坐标 / TRS / 顺序 / 层级矩阵）
+ *  2 管线工坊   → 🧩 管线排序（顶点数据到帧缓冲的完整流程）
+ *  3 相机剧场   → 🎥 投影判断（观察矩阵 / 透视正交 / 近远裁剪 / 拾取）
+ *  4 模型工坊   → 🧊 表示配对（网格 / Bezier / B样条 / 点云 / SDF / 细分）
+ *  5 光照展厅   → 💡 材质判断（Lambert / Blinn-Phong / PBR / 色调映射）
+ *  6 纹理实验室 → 🖼️ 采样判断（寻址 / 过滤 / MipMap / TBN / SDF）
+ *  7 动画乐园   → 🎮 拾取挑战（WASD 移动 + 空格跳跃 + 碰撞）
+ *  8 性能诊室   → 📊 瓶颈诊断（帧时间 / Draw Call / Instancing / LOD）
  *
  * 每个 start(container, done) 返回 cleanup 函数，done(success) 表示通关与否。
  */
-
-const EM = {
-  router: '🌐', switch: '🔀', server: '🖥️', pc: '💻',
-  phone: '📱', wifi: '📶', firewall: '🧱', packet: '📦',
-};
 
 /* ---------- 通用工具 ---------- */
 function h(tag, cls, html) {
@@ -48,8 +43,6 @@ function beep(ok = true) {
     o.onended = () => ctx.close();
   } catch { /* 无音频环境忽略 */ }
 }
-
-/** 渲染通用计分头 */
 function header(root, title, tip) {
   root.innerHTML = '';
   const bar = h('div', 'mg-bar');
@@ -61,8 +54,6 @@ function header(root, title, tip) {
   return score;
 }
 function setScore(el, n) { el.textContent = `⭐ ${n}`; }
-
-/** 结束面板 */
 function showEnd(root, win, title, msg, retry, quit) {
   root.innerHTML = `
     <div class="mg-end">
@@ -77,686 +68,476 @@ function showEnd(root, win, title, msg, retry, quit) {
   root.querySelector('#mg-retry').onclick = retry;
   root.querySelector('#mg-quit').onclick = quit;
 }
+function addQuit(root, done, cleanup) {
+  const q = h('button', 'mg-btn mg-btn-2 mg-quit-float', '离开');
+  q.onclick = () => { cleanup(); done(false); };
+  root.appendChild(q);
+}
 
-/* ==================== 1. 拓扑塔：网络打地鼠 ==================== */
-function topology(root, done) {
-  // 每只小地鼠代表一种网络设备：地鼠图案 + 设备角标 + 名称
-  const devices = {
-    router: { icon: '🌐', mole: '🐹', name: '路由器' },
-    switch: { icon: '🔀', mole: '🐭', name: '交换机' },
-    server: { icon: '🖥️', mole: '🐁', name: '服务器' },
-    pc:     { icon: '💻', mole: '🐀', name: '电脑' },
-    phone:  { icon: '📱', mole: '🦔', name: '手机' },
-    wifi:   { icon: '📶', mole: '🐿️', name: '无线AP' },
+/* ========== 通用：选择题关卡 ========== */
+function quizGame(root, done, cfg) {
+  const scoreEl = header(root, cfg.title, cfg.tip);
+  const card = h('div', 'mg-cg-card');
+  root.appendChild(card);
+  const visual = h('div', 'mg-cg-visual');
+  root.appendChild(visual);
+  let idx = 0, score = 0, locked = false;
+  const timers = [];
+  let cleanupCalled = false;
+
+  const cleanup = () => {
+    if (cleanupCalled) return;
+    cleanupCalled = true;
+    timers.forEach(clearTimeout);
   };
-  const keys = Object.keys(devices);
-  const targets = [
-    { key: 'router', tip: '连接不同网络、做路径选择' },
-    { key: 'switch', tip: '局域网内转发数据' },
-    { key: 'server', tip: '为网络提供服务' },
-  ];
-  const GOAL = 3, TOTAL = targets.length * GOAL;
-  let ti = 0, hitCur = 0, hits = 0, score = 0, left = 100;
-  let popTimer = null, clockTimer = null, hideTimers = [];
-  const sc = header(root, '实验一 · 🐹 网络打地鼠', '小地鼠冒出来时快速敲打，只敲本轮指定的那只（看角标认设备）！');
-
-  const moles = () => [...root.querySelectorAll('.mg-mole')];
-  function clearAll() {
-    if (popTimer) clearInterval(popTimer);
-    if (clockTimer) clearInterval(clockTimer);
-    hideTimers.forEach(clearTimeout);
-    hideTimers = []; popTimer = clockTimer = null;
-  }
-
-  function showTarget() {
-    const t = targets[ti];
-    if (!t) return;
-    root.querySelector('.mg-tip').innerHTML =
-      `🎯 本轮目标：敲 <b style="color:#4fd1c5">${devices[t.key].mole} ${devices[t.key].name} ${devices[t.key].icon}</b>（${t.tip}）<br>看地鼠角标认设备 · 敲中 ${GOAL} 次切换 · 已打中 ${hits}/${TOTAL}`;
-    moles().forEach(m => { m.classList.remove('up'); m.dataset.key = ''; });
-  }
-
-  function pop() {
-    if (ti >= targets.length) return;
-    const free = moles().filter(m => !m.classList.contains('up'));
-    if (!free.length) return;
-    const mole = free[Math.floor(Math.random() * free.length)];
-    // 约一半概率出当前目标，保证可玩且有干扰项
-    const key = Math.random() < 0.5 ? targets[ti].key : keys[Math.floor(Math.random() * keys.length)];
-    mole.dataset.key = key;
-    mole.innerHTML = `<span class="mg-mole-face">${devices[key].mole}</span><span class="mg-mole-tag">${devices[key].icon}</span>`;
-    mole.title = devices[key].name;
-    mole.classList.add('up');
-    hideTimers.push(setTimeout(() => {
-      if (mole.dataset.key === key) { mole.classList.remove('up'); mole.dataset.key = ''; }
-    }, 1050));
-  }
-
-  function hit(mole) {
-    if (!mole.classList.contains('up')) return;
-    const key = mole.dataset.key, t = targets[ti];
-    if (!t) return;
-    mole.classList.remove('up'); mole.dataset.key = '';
-    if (key === t.key) {
-      beep(true); score += 10; hits++; hitCur++; setScore(sc, score);
-      mole.classList.add('mg-correct');
-      setTimeout(() => mole.classList.remove('mg-correct'), 260);
-      if (hitCur >= GOAL) {
-        hitCur = 0; ti++;
-        if (ti >= targets.length) { finish(); return; }
-      }
-      showTarget();
-    } else {
-      beep(false); score = Math.max(0, score - 5); setScore(sc, score);
-      mole.classList.add('mg-wrong');
-      setTimeout(() => mole.classList.remove('mg-wrong'), 260);
-    }
-  }
 
   function finish() {
-    clearAll();
-    const win = hits >= TOTAL;
-    showEnd(root, win, win ? '拓扑小能手！' : '再练练吧',
-      `共打中 ${hits}/${TOTAL} 次目标设备。${win ? '路由器连网络、交换机连电脑、服务器提供服务，你都记住啦！' : '再试一次，认清三种网络设备吧！'}`,
-      () => topology(root, done), () => done(win));
+    const win = score >= cfg.pass;
+    showEnd(root, win, win ? cfg.winTitle || '实验通关！' : '还差一点点',
+      win ? cfg.winMsg || `答对 ${score}/${cfg.rounds.length} 题，已掌握本实验要点。`
+          : `只答对 ${score}/${cfg.rounds.length} 题，达到 ${cfg.pass} 题即可通关。再看一遍提示，试试吧！`,
+      () => quizGame(root, done, cfg), () => { cleanup(); done(false); });
   }
 
-  // 构建 3×3 洞 + 进度条
-  const clock = h('div', 'mg-clock');
-  const fill = h('div', 'mg-clock-bar');
-  clock.appendChild(fill);
-  root.appendChild(clock);
-  const grid = h('div', 'mg-grid mg-mole-grid');
-  for (let i = 0; i < 9; i++) {
-    const hole = h('div', 'mg-hole');
-    const mole = h('button', 'mg-mole');
-    mole.onclick = () => hit(mole);
-    hole.appendChild(mole);
-    grid.appendChild(hole);
-  }
-  root.appendChild(grid);
-  const quit = h('button', 'mg-btn mg-btn-2 mg-quit-float', '离开');
-  quit.onclick = () => { clearAll(); done(false); };
-  root.appendChild(quit);
-
-  showTarget();
-  popTimer = setInterval(pop, 620);
-  clockTimer = setInterval(() => {
-    left -= 1;
-    fill.style.width = `${left}%`;
-    fill.style.background = left < 30 ? '#f56565' : '#4fd1c5';
-    if (left <= 0) finish();
-  }, 200); // 20 秒
-  return clearAll;
-}
-
-/* ==================== 2. 命令市集：命令连连看 ==================== */
-function commands(root, done) {
-  const pairs = [
-    ['宫廷玉液酒', '一百八一杯 🍶'],
-    ['天王盖地虎', '宝塔镇河妖 🐯'],
-    ['路遥知马力', '日久见人心 🐎'],
-    ['海内存知己', '天涯若比邻 🌏'],
-    ['春眠不觉晓', '处处闻啼鸟 🌸'],
-    ['世上无难事', '只怕有心人 💪'],
-  ];
-  const lefts = shuffle(pairs.map(p => p[0]));
-  const rights = shuffle(pairs.map(p => p[1]));
-  let selL = null, matched = 0, score = 0;
-  const sc = header(root, '实验二 · 🔗 暗号连连看', '先点左边的上句，再点右边接得上的下句，把 6 组经典暗号全部连起来！');
-  const board = h('div', 'mg-match');
-  const colL = h('div', 'mg-match-col');
-  const colR = h('div', 'mg-match-col');
-  board.appendChild(colL); board.appendChild(h('div', 'mg-match-mid', '⇄')); board.appendChild(colR);
-  root.appendChild(board);
-
-  const leftBtns = {}, rightBtns = {};
-  lefts.forEach(cmd => {
-    const b = h('button', 'mg-card mg-card-l', cmd);
-    leftBtns[cmd] = b;
-    b.onclick = () => {
-      if (b.classList.contains('mg-done')) return;
-      colL.querySelectorAll('.mg-card').forEach(x => x.classList.remove('mg-sel'));
-      b.classList.add('mg-sel'); selL = cmd;
-    };
-    colL.appendChild(b);
-  });
-  rights.forEach(desc => {
-    const b = h('button', 'mg-card mg-card-r', desc);
-    rightBtns[desc] = b;
-    b.onclick = () => {
-      if (b.classList.contains('mg-done')) return;
-      if (!selL) { b.classList.add('mg-shake'); setTimeout(() => b.classList.remove('mg-shake'), 400); return; }
-      const correctDesc = pairs.find(p => p[0] === selL)[1];
-      if (desc === correctDesc) {
-        beep(true); score += 2; setScore(sc, score); matched++;
-        leftBtns[selL].classList.add('mg-done');
-        b.classList.add('mg-done');
-        leftBtns[selL].classList.remove('mg-sel');
-        selL = null;
-        if (matched === pairs.length) {
-          setTimeout(() => showEnd(root, true, '暗号达人！', '6 组经典暗号全部配对成功，你接梗真快！',
-            () => commands(root, done), () => done(true)), 500);
-        }
-      } else {
-        beep(false); b.classList.add('mg-wrong');
-        setTimeout(() => b.classList.remove('mg-wrong'), 400);
-      }
-    };
-    colR.appendChild(b);
-  });
-  const quit = h('button', 'mg-btn mg-btn-2 mg-quit-float', '离开');
-  quit.onclick = () => done(false);
-  root.appendChild(quit);
-  return () => {};
-}
-
-/* ==================== 3. VLAN花园：VLAN 分拣员 ==================== */
-function vlan(root, done) {
-  const vlans = [
-    { color: '#fc8181', name: 'VLAN 10 · 红色', key: 'r' },
-    { color: '#63b3ed', name: 'VLAN 20 · 蓝色', key: 'b' },
-    { color: '#68d391', name: 'VLAN 30 · 绿色', key: 'g' },
-  ];
-  const pk = { r: '🔴', b: '🔵', g: '🟢' };
-  const total = 6;
-  let idx = 0, score = 0, raf = null, spawnTimer = null, active = null, startTime = 0;
-  const sc = header(root, '实验三 · 🧺 VLAN 分拣员', '数据包从上面掉下来啦！快点击下方对应颜色的 VLAN 桶接住它～');
-
-  const field = h('div', 'mg-field');
-  const bins = h('div', 'mg-bins');
-  root.appendChild(field); root.appendChild(bins);
-  vlans.forEach(v => {
-    const bin = h('button', 'mg-bin');
-    bin.style.borderColor = v.color;
-    bin.innerHTML = `<div class="mg-bin-lid" style="background:${v.color}"></div><div class="mg-bin-label">${v.name}</div>`;
-    bin.onclick = () => {
-      if (!active) return;
-      if (active.key === v.key) {
-        beep(true); score++; setScore(sc, score);
-        active.el.classList.add('mg-caught');
-        const got = active.el;
-        setTimeout(() => got.remove(), 250);
-        active = null; idx++; next();
-      } else {
-        beep(false); bins.classList.add('mg-shake');
-        setTimeout(() => bins.classList.remove('mg-shake'), 350);
-      }
-    };
-    bins.appendChild(bin);
-  });
-
-  function next() {
-    if (idx >= total) {
-      cancelAnimationFrame(raf); clearTimeout(spawnTimer);
-      const win = score >= 4;
-      showEnd(root, win, win ? '分拣小能手！' : '再来一次吧',
-        `接对了 ${score}/${total} 个。${win ? 'VLAN 隔离广播域，你分得清清楚楚！' : '提示：不同颜色的数据包要送进相同颜色的 VLAN！'}`,
-        () => vlan(root, done), () => done(win));
-      return;
-    }
-    const key = vlans[Math.floor(Math.random() * 3)].key;
-    const el = h('div', 'mg-drop', pk[key]);
-    field.appendChild(el);
-    active = { key, el };
-    startTime = performance.now();
-    const dur = 2600;
-    function step(now) {
-      if (!active || active.el !== el) return;
-      const p = Math.min(1, (now - startTime) / dur);
-      el.style.top = `${p * 100}%`;
-      if (p >= 1) {
-        beep(false); el.remove(); active = null; idx++; next();
-        return;
-      }
-      raf = requestAnimationFrame(step);
-    }
-    raf = requestAnimationFrame(step);
-  }
-  next();
-  return () => { cancelAnimationFrame(raf); clearTimeout(spawnTimer); };
-}
-
-/* ==================== 4. IP街区：IP 羊了个羊 ==================== */
-function ip(root, done) {
-  // 每种小动物代表一个 IP 网段，凑齐 3 张相同消除
-  const suits = [
-    { icon: '🐑', label: '192.168', name: 'C类私有' },
-    { icon: '🐭', label: '10.0',    name: 'A类私有' },
-    { icon: '🐮', label: '172.16',  name: 'B类私有' },
-    { icon: '🐰', label: '127.0',   name: '回环地址' },
-    { icon: '🐻', label: '169.254', name: '链路本地' },
-    { icon: '🐼', label: '224.0',   name: '组播地址' },
-  ];
-  const sc = header(root, '实验四 · 🐑 IP 羊了个羊', '点最上层卡牌收进下方 7 格槽位，凑齐 3 张相同网段就消除！');
-  root.querySelector('.mg-tip').innerHTML += ' <span style="color:#f6ad55">💡 记住这些常见 IP 网段哦～</span>';
-
-  // 6 种 × 3 张 = 18 张卡牌，打乱分配到三层
-  const deck = [];
-  suits.forEach((s, si) => { for (let i = 0; i < 3; i++) deck.push({ si }); });
-  shuffle(deck);
-
-  // 三层布局：底层 3×3、中层 2×3、顶层 1×3（上层偏移叠在下层之上）
-  const layout = [];
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) layout.push({ x: 30 + c * 66, y: 6 + r * 62, layer: 0 });
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) layout.push({ x: 60 + c * 66, y: 36 + r * 62, layer: 1 });
-  for (let c = 0; c < 3; c++) layout.push({ x: 90 + c * 66, y: 66, layer: 2 });
-
-  const board = h('div', 'mg-sheep-board');
-  const cards = deck.map((d, i) => {
-    const pos = layout[i];
-    const s = suits[d.si];
-    const el = h('button', 'mg-sheep-card', `<span class="mg-sheep-ic">${s.icon}</span><span class="mg-sheep-lb">${s.label}</span>`);
-    el.style.left = `${pos.x}px`; el.style.top = `${pos.y}px`; el.style.zIndex = pos.layer + 1;
-    board.appendChild(el);
-    return { ...d, el, x: pos.x, y: pos.y, layer: pos.layer, taken: false };
-  });
-  root.appendChild(board);
-
-  const slotsWrap = h('div', 'mg-sheep-slots');
-  const slotEls = [];
-  for (let i = 0; i < 7; i++) { const s = h('div', 'mg-sheep-slot'); slotsWrap.appendChild(s); slotEls.push(s); }
-  root.appendChild(slotsWrap);
-  const quit = h('button', 'mg-btn mg-btn-2 mg-quit-float', '离开');
-  quit.onclick = () => done(false);
-  root.appendChild(quit);
-
-  let slots = [], score = 0;
-  function renderSlots() {
-    slotEls.forEach((s, i) => {
-      if (i < slots.length) {
-        const su = suits[slots[i]];
-        s.className = 'mg-sheep-slot filled';
-        s.innerHTML = `<span>${su.icon}</span><span class="mg-sheep-slot-lb">${su.label}</span>`;
-      } else { s.className = 'mg-sheep-slot'; s.innerHTML = ''; }
+  function render() {
+    if (idx >= cfg.rounds.length) { finish(); return; }
+    const r = cfg.rounds[idx];
+    locked = false;
+    visual.innerHTML = r.visual || '';
+    card.innerHTML = `
+      <div class="mg-cg-step">第 ${idx + 1} / ${cfg.rounds.length} 题</div>
+      <div class="mg-cg-q">${r.q}</div>
+      <div class="mg-cg-opts"></div>
+      <div class="mg-cg-why"></div>`;
+    const opts = card.querySelector('.mg-cg-opts');
+    r.opts.forEach((text, i) => {
+      const b = h('button', 'mg-cg-opt', text);
+      b.onclick = () => pick(i, b);
+      opts.appendChild(b);
     });
   }
-  function blocked(card) {
-    // 有更高层的牌与其_rect 相交则不可拿
-    return cards.some(o => !o.taken && o !== card && o.layer > card.layer
-      && Math.abs(o.x - card.x) < 52 && Math.abs(o.y - card.y) < 56);
-  }
-  function refreshBlocked() {
-    cards.forEach(c => { if (!c.taken) c.el.classList.toggle('mg-blocked', blocked(c)); });
-  }
-  function finish(win) {
-    showEnd(root, win, win ? '寻址小羊倌！' : '槽位满啦～',
-      win ? '所有网段都配对成功！192.168/10/172.16 是三大私有网段，127 是本地回环。'
-          : '再试一次～ 先想好顺序，别让 7 格槽位被不同的网段占满。',
-      () => ip(root, done), () => done(win));
-  }
-  function pick(card) {
-    if (card.taken || card.el.classList.contains('mg-blocked')) { beep(false); return; }
-    card.taken = true;
-    card.el.classList.add('mg-taken');
-    slots.push(card.si);
-    // 凑齐 3 张相同 → 消除
-    const count = {};
-    slots.forEach(si => { count[si] = (count[si] || 0) + 1; });
-    const triple = Object.keys(count).find(si => count[si] >= 3);
-    if (triple !== undefined) {
-      let removed = 0;
-      slots = slots.filter(si => { if (si === Number(triple) && removed < 3) { removed++; return false; } return true; });
-      beep(true); score++; setScore(sc, score);
-    } else { beep(true); }
-    renderSlots(); refreshBlocked();
-    if (cards.every(c => c.taken) && slots.length === 0) { finish(true); return; }
-    if (slots.length >= 7) { finish(false); }
-  }
-  cards.forEach(c => { c.el.onclick = () => pick(c); });
-  renderSlots(); refreshBlocked();
-  return () => {};
-}
 
-/* ==================== 5. 路由车站：路由迷宫 ==================== */
-function routing(root, done) {
-  // 1=通路, 0=墙, S=起点, E=终点
-  const maze = [
-    'S1100',
-    '00110',
-    '11110',
-    '10010',
-    '1111E',
-  ].map(r => r.split(''));
-  const R = maze.length, C = maze[0].length;
-  let pr = 0, pc = 0, steps = 0, won = false;
-  const sc = header(root, '实验五 · 🧭 路由迷宫', '用方向键（或 WASD）控制 📦 数据包，找到通往目标 Router 的路！');
-  const grid = h('div', 'mg-maze');
-  root.appendChild(grid);
-  const hint = h('p', 'mg-maze-hint', '↑ ↓ ← → 移动 · 别撞墙哦');
-  root.appendChild(hint);
-  const keyHandler = (e) => {
-    if (won) return;
-    let nr = pr, nc = pc;
-    const k = e.key.toLowerCase();
-    if (k === 'arrowup' || k === 'w') nr--;
-    else if (k === 'arrowdown' || k === 's') nr++;
-    else if (k === 'arrowleft' || k === 'a') nc--;
-    else if (k === 'arrowright' || k === 'd') nc++;
-    else return;
-    e.preventDefault();
-    if (nr < 0 || nr >= R || nc < 0 || nc >= C || maze[nr][nc] === '0') {
-      beep(false); grid.classList.add('mg-shake');
-      setTimeout(() => grid.classList.remove('mg-shake'), 250);
-      return;
-    }
-    pr = nr; pc = nc; steps++; draw();
-    if (maze[pr][pc] === 'E') {
-      won = true; beep(true);
-      setTimeout(() => showEnd(root, true, '寻路成功！',
-        `用了 ${steps} 步到达目标路由器。静态路由要手工指定路径，动态路由（RIP）会自动找路！`,
-        () => routing(root, done), () => done(true)), 350);
-    }
-  };
-  window.addEventListener('keydown', keyHandler);
-  function draw() {
-    grid.innerHTML = '';
-    for (let r = 0; r < R; r++) {
-      for (let c = 0; c < C; c++) {
-        const cell = h('div', `mg-cell ${maze[r][c] === '0' ? 'mg-wall' : 'mg-path'}`);
-        if (r === pr && c === pc) { cell.classList.add('mg-player'); cell.textContent = '📦'; }
-        else if (maze[r][c] === 'S') cell.textContent = '🚏';
-        else if (maze[r][c] === 'E') cell.textContent = '🌐';
-        grid.appendChild(cell);
-      }
-    }
-    grid.style.gridTemplateColumns = `repeat(${C}, 1fr)`;
-    sc.textContent = `⭐ ${Math.max(0, 30 - steps)}`;
-  }
-  draw();
-  const quit = h('button', 'mg-btn mg-btn-2 mg-quit-float', '离开');
-  quit.onclick = () => done(won);
-  root.appendChild(quit);
-  return () => window.removeEventListener('keydown', keyHandler);
-}
-
-/* ==================== 6. DHCP喷泉：DHCP 接水大作战 ==================== */
-function dhcp(root, done) {
-  const STEPS = [
-    { k: 'discover', label: 'Discover', icon: '📢', desc: '客户端大喊：谁给我地址？' },
-    { k: 'offer',    label: 'Offer',    icon: '💧', desc: '服务器回应：给你这个地址～' },
-    { k: 'request',  label: 'Request',  icon: '🙋', desc: '客户端：我就要它了！' },
-    { k: 'ack',      label: 'ACK',      icon: '✅', desc: '服务器：确认，拿去用吧！' },
-  ];
-  const DECOYS = [
-    { label: 'ARP',  icon: '📇', desc: 'ARP 查 MAC 地址，不是 DHCP 握手步骤' },
-    { label: 'DNS',  icon: '🌐', desc: 'DNS 负责域名解析，不是 DHCP 步骤' },
-    { label: 'SYN',  icon: '🤝', desc: 'SYN 是 TCP 三次握手的，别接！' },
-    { label: 'ICMP', icon: '📡', desc: 'ICMP 是 ping 用的，不是 DHCP' },
-  ];
-  const TOTAL_ROUNDS = 2, DROP = 42;
-  let seq = 0, round = 0, score = 0, combo = 0, over = false;
-  let bucketX = 50, targetX = 50, arenaW = 350, arenaH = 300, bucketW = 64, bucketH = 44;
-  let drops = [], raf = null, spawnTimer = null;
-  const keys = new Set();
-
-  const sc = header(root, '实验六 · 💧 DHCP 接水大作战',
-    '移动水桶 🪣 接住落下的水滴！按 📢Discover → 💧Offer → 🙋Request → ✅ACK 顺序接，躲开干扰包，接满喷泉！');
-
-  const prog = h('div', 'mg-dhcp-prog'); root.appendChild(prog);
-  function renderProg() {
-    prog.innerHTML = STEPS.map((s, i) =>
-      `<span class="mg-dhcp-chip ${i < seq ? 'done' : i === seq ? 'cur' : ''}">${i < seq ? '✓' : s.icon} ${s.label}</span>`
-    ).join('<span class="mg-dhcp-arrow">→</span>');
-  }
-  renderProg();
-
-  const arena = h('div', 'mg-dhcp-arena');
-  const pool = h('div', 'mg-dhcp-pool');
-  const fill = h('div', 'mg-dhcp-pool-fill'); pool.appendChild(fill); arena.appendChild(pool);
-  const bucket = h('div', 'mg-dhcp-bucket', '🪣'); arena.appendChild(bucket);
-  root.appendChild(arena);
-  const show = h('div', 'mg-dhcp-show', '👀 水滴要落下来啦，准备好移动水桶！'); root.appendChild(show);
-
-  function measure() {
-    arenaW = arena.clientWidth || 350; arenaH = arena.clientHeight || 300;
-    bucketW = bucket.offsetWidth || 64; bucketH = bucket.offsetHeight || 44;
-  }
-
-  function spawn() {
-    if (over) return;
-    let data;
-    const r = Math.random();
-    if (r < 0.7) data = STEPS[seq];
-    else if (r < 0.85) { const o = STEPS.filter((_, i) => i !== seq); data = o[Math.floor(Math.random() * o.length)]; }
-    else data = DECOYS[Math.floor(Math.random() * DECOYS.length)];
-    const el = h('div', 'mg-dhcp-drop', `${data.icon}<span>${data.label}</span>`);
-    const x = 8 + Math.random() * 84;
-    el.style.left = x + '%';
-    arena.appendChild(el);
-    drops.push({ el, data, x, y: -DROP, vy: 1 + round * 0.4 + Math.random() * 0.5 });
-  }
-
-  function catchDrop(d) {
-    const need = STEPS[seq];
-    if (d.data.k === need.k) {
-      combo++; score += 10 + (combo - 1) * 2; beep(true); seq++;
-      show.textContent = `✅ ${need.desc}${combo > 1 ? `　🔥 ${combo} 连击！` : ''}`;
-      fill.style.height = `${seq * 25}%`;
-      renderProg();
-      if (seq >= STEPS.length) {
-        round++; score += 50; spray();
-        if (round >= TOTAL_ROUNDS) {
-          show.textContent = '🎉 四步握手全部接对，喷泉喷发！';
-          setTimeout(() => finish(true), 750);
-        } else {
-          seq = 0;
-          show.textContent = '💦 第一轮握手完成！加快速度，再来一轮！';
-          clearInterval(spawnTimer); spawnTimer = setInterval(spawn, 1150 - round * 250);
-          setTimeout(() => { fill.style.height = '0%'; renderProg(); }, 750);
-        }
-      }
+  function pick(i, btn) {
+    if (locked) return;
+    locked = true;
+    const r = cfg.rounds[idx];
+    const why = card.querySelector('.mg-cg-why');
+    if (i === r.ans) {
+      score += 10; setScore(scoreEl, score);
+      btn.classList.add('mg-correct'); beep(true);
+      why.innerHTML = `✅ ${r.why}`;
+      if (r.visualOnAnswer) visual.innerHTML = r.visualOnAnswer;
     } else {
-      score = Math.max(0, score - 5); combo = 0; beep(false);
-      show.textContent = `❌ ${d.data.desc || '干扰包！'}　当前要接：${need.icon} ${need.label}`;
-      bucket.classList.add('mg-dhcp-splash');
-      setTimeout(() => bucket.classList.remove('mg-dhcp-splash'), 420);
+      btn.classList.add('mg-wrong'); beep(false);
+      why.innerHTML = `❌ 再想想：${r.why}`;
+      timers.push(setTimeout(() => {
+        [...card.querySelectorAll('.mg-cg-opt')].forEach(b => b.classList.remove('mg-wrong'));
+        locked = false;
+      }, 900));
+      return; // 答错不前进，可重试
     }
-    setScore(sc, score);
+    timers.push(setTimeout(() => { idx += 1; render(); }, 1100));
   }
 
-  function spray() {
-    arena.classList.add('mg-dhcp-spray');
-    const jet = h('div', 'mg-dhcp-jet', '💦'); arena.appendChild(jet);
-    setTimeout(() => { jet.remove(); arena.classList.remove('mg-dhcp-spray'); }, 700);
-  }
-
-  let lastT = 0;
-  function loop(now) {
-    if (over) return;
-    // 基于时间的增量：下落速度不受帧率影响（低帧率设备也能正常玩）
-    const dt = lastT ? Math.min(100, now - lastT) / 16.67 : 1;
-    lastT = now;
-    if (keys.has('arrowleft') || keys.has('a')) targetX -= 1.7 * dt;
-    if (keys.has('arrowright') || keys.has('d')) targetX += 1.7 * dt;
-    targetX = Math.max(8, Math.min(92, targetX));
-    bucketX += (targetX - bucketX) * Math.min(1, 0.3 * dt);
-    bucket.style.left = `${bucketX}%`;
-    const bx = bucketX / 100 * arenaW;
-    for (let i = drops.length - 1; i >= 0; i--) {
-      const d = drops[i];
-      d.y += d.vy * dt;
-      d.el.style.transform = `translate(-50%, ${d.y}px)`;
-      const dx = d.x / 100 * arenaW;
-      if (d.y + DROP >= arenaH - bucketH - 6 && Math.abs(dx - bx) < bucketW / 2 + DROP / 2 - 6) {
-        catchDrop(d); d.el.remove(); drops.splice(i, 1); continue;
-      }
-      if (d.y > arenaH + 10) { d.el.remove(); drops.splice(i, 1); }
-    }
-    raf = requestAnimationFrame(loop);
-  }
-
-  function onDown(e) {
-    const k = e.key.toLowerCase(); keys.add(k);
-    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
-  }
-  function onUp(e) { keys.delete(e.key.toLowerCase()); }
-  arena.addEventListener('click', (e) => {
-    const r = arena.getBoundingClientRect(); targetX = (e.clientX - r.left) / r.width * 100;
-  });
-  window.addEventListener('keydown', onDown);
-  window.addEventListener('keyup', onUp);
-
-  function finish(win) {
-    if (over) return;
-    over = true; cancelAnimationFrame(raf); clearInterval(spawnTimer);
-    drops.forEach(d => d.el.remove()); drops = [];
-    window.removeEventListener('keydown', onDown);
-    window.removeEventListener('keyup', onUp);
-    showEnd(root, win, win ? 'DHCP 接水达人！' : '再练练吧',
-      `得分 ${score}。DHCP 四步握手：📢Discover（客户端广播）→ 💧Offer（服务器）→ 🙋Request（客户端）→ ✅ACK（服务器），顺序不能乱！`,
-      () => dhcp(root, done), () => done(win));
-  }
-
-  measure();
-  for (let i = 0; i < 3; i++) { spawn(); drops[drops.length - 1].y = -DROP - i * 68; }
-  spawnTimer = setInterval(spawn, 1150);
-  raf = requestAnimationFrame(loop);
-  return () => {
-    cancelAnimationFrame(raf); clearInterval(spawnTimer);
-    window.removeEventListener('keydown', onDown);
-    window.removeEventListener('keyup', onUp);
-  };
+  render();
+  addQuit(root, done, cleanup);
+  return cleanup;
 }
 
-/* ==================== 7. DNS钟楼：花朵消消乐 ==================== */
-function dns(root, done) {
-  const flowers = ['🌸', '🌺', '🌻', '🌷', '🌹', '🌼'];
-  const deck = shuffle(flowers.flatMap(f => [
-    { flower: f }, { flower: f },
-  ]));
-  let first = null, lock = false, matched = 0;
-  header(root, '实验七 · 🌸 花朵消消乐', '翻开两张牌，找出两朵相同的花朵就消除！全部配对成功即通关。');
-  const board = h('div', 'mg-memory'); root.appendChild(board);
-  deck.forEach(card => {
-    const b = h('button', 'mg-flip');
-    b.innerHTML = '<span class="mg-flip-inner"><span class="mg-back">❓</span><span class="mg-front mg-flower"></span></span>';
-    b.dataset.flower = card.flower;
+/* ========== 通用：配对关卡 ========== */
+function matchGame(root, done, cfg) {
+  const scoreEl = header(root, cfg.title, cfg.tip);
+  const wrap = h('div', 'mg-match');
+  const left = h('div', 'mg-match-col');
+  const mid = h('div', 'mg-match-mid', '⇄');
+  const right = h('div', 'mg-match-col');
+  wrap.append(left, mid, right);
+  root.appendChild(wrap);
+  const note = h('div', 'mg-cg-note', '先点左边，再点右边对应的项');
+  root.appendChild(note);
+
+  const L = shuffle(cfg.pairs.map((p, i) => ({ text: p[0], id: i })));
+  const R = shuffle(cfg.pairs.map((p, i) => ({ text: p[1], id: i })));
+  let sel = null, matched = 0, score = 0, cleanupCalled = false;
+  const timers = [];
+  const cleanup = () => { if (cleanupCalled) return; cleanupCalled = true; timers.forEach(clearTimeout); };
+
+  function makeBtn(item, side) {
+    const b = h('button', 'mg-card', item.text);
     b.onclick = () => {
-      if (lock || b.classList.contains('mg-flipped') || b.classList.contains('mg-done')) return;
-      b.classList.add('mg-flipped');
-      b.querySelector('.mg-front').textContent = card.flower;
-      if (!first) { first = b; return; }
-      const second = b;
-      if (first.dataset.flower === second.dataset.flower) {
-        beep(true); first.classList.add('mg-done'); second.classList.add('mg-done');
-        matched++; first = null;
-        if (matched === flowers.length) {
-          setTimeout(() => showEnd(root, true, '花朵全都找到啦！',
-            `${flowers.length} 对相同的花朵全部配对成功，记忆力真棒！`,
-            () => dns(root, done), () => done(true)), 500);
+      if (b.classList.contains('mg-done')) return;
+      if (side === 'L') {
+        left.querySelectorAll('.mg-sel').forEach(x => x.classList.remove('mg-sel'));
+        sel = { b, id: item.id };
+        b.classList.add('mg-sel');
+        note.textContent = '已选中左边，点右边配对…';
+      } else if (!sel) {
+        note.textContent = '请先点左边的卡片';
+      } else if (sel.id === item.id) {
+        sel.b.classList.remove('mg-sel'); sel.b.classList.add('mg-done');
+        b.classList.add('mg-done');
+        matched += 1; score += 10; setScore(scoreEl, score);
+        beep(true); note.textContent = `✅ 配对成功 ${matched}/${cfg.pairs.length}`;
+        sel = null;
+        if (matched === cfg.pairs.length) {
+          timers.push(setTimeout(() => showEnd(root, true, '配对完成！',
+            cfg.winMsg || '全部表示方法与应用场景都对上了，实验通关！',
+            () => matchGame(root, done, cfg), () => { cleanup(); done(false); }), 700));
         }
       } else {
-        beep(false); lock = true;
-        setTimeout(() => {
-          first.classList.remove('mg-flipped'); second.classList.remove('mg-flipped');
-          first = null; lock = false;
-        }, 750);
+        beep(false); b.classList.add('mg-shake');
+        note.textContent = '❌ 不是这一对，再看看知识点';
+        timers.push(setTimeout(() => b.classList.remove('mg-shake'), 400));
       }
     };
-    board.appendChild(b);
-  });
-  const quit = h('button', 'mg-btn mg-btn-2 mg-quit-float', '离开');
-  quit.onclick = () => done(false);
-  root.appendChild(quit);
-  return () => {};
+    return b;
+  }
+  L.forEach(it => left.appendChild(makeBtn(it, 'L')));
+  R.forEach(it => right.appendChild(makeBtn(it, 'R')));
+  addQuit(root, done, cleanup);
+  return cleanup;
 }
 
-/* ==================== 8. ACL城门：ACL 守门员（自动射门） ==================== */
-function acl(root, done) {
-  const shots = [
-    '10.0.0.5', '192.168.1.20', '172.16.0.9', '192.168.1.88',
-    '192.168.2.3', '192.168.1.7', '10.1.1.1', '192.168.1.33',
-  ];
-  let idx = 0, score = 0, keeperCol = 1, resolved = false, won = false;
+/* ========== 通用：流程排序关卡 ========== */
+function sequenceGame(root, done, cfg) {
+  const scoreEl = header(root, cfg.title, cfg.tip);
+  const strip = h('div', 'mg-cg-seq');
+  root.appendChild(strip);
+  const note = h('div', 'mg-cg-note', '按正确顺序依次点击步骤');
+  root.appendChild(note);
+  const steps = shuffle(cfg.steps);
+  let next = 0, score = 0, cleanupCalled = false;
   const timers = [];
-  const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+  const cleanup = () => { if (cleanupCalled) return; cleanupCalled = true; timers.forEach(clearTimeout); };
 
-  const sc = header(root, '实验八 · 🧤 ACL 守门员',
-    '足球自动射向球门！用 <b>← →</b> 或 <b>A D</b> 移动小手，<b style="color:#f56565">把所有足球都挡出去，一个都不让它进门！</b>');
+  steps.forEach(s => {
+    const b = h('button', 'mg-cg-chip', s);
+    b.onclick = () => {
+      if (b.classList.contains('mg-done')) return;
+      if (s === cfg.steps[next]) {
+        b.classList.add('mg-done');
+        next += 1; score += 10; setScore(scoreEl, score); beep(true);
+        note.textContent = `✅ 第 ${next} 步正确：${s}`;
+        if (next === cfg.steps.length) {
+          note.textContent = '🎉 完整流程已复原！';
+          timers.push(setTimeout(() => showEnd(root, true, '管线复原成功！',
+            cfg.winMsg || '你已经能从顶点数据一路追踪到帧缓冲，渲染管线掌握得不错！',
+            () => sequenceGame(root, done, cfg), () => { cleanup(); done(false); }), 700));
+        }
+      } else {
+        beep(false); b.classList.add('mg-shake');
+        note.textContent = `❌ 这一步还太早，当前应该先做：${cfg.steps[next]}`;
+        timers.push(setTimeout(() => b.classList.remove('mg-shake'), 400));
+      }
+    };
+    strip.appendChild(b);
+  });
+  addQuit(root, done, cleanup);
+  return cleanup;
+}
 
-  const info = h('div', 'mg-shoot-info', '🧤 准备守门…'); root.appendChild(info);
+/* ==================== 实验一：TRS 变换控制台 ==================== */
+function transform(root, done) {
+  return quizGame(root, done, {
+    title: '实验一 · 🔧 变换控制台',
+    tip: '齐次坐标 + TRS + 变换顺序 + 层级矩阵。答对 5 题通关，答错可以再选一次。',
+    pass: 50,
+    winTitle: '变换大师！',
+    winMsg: '你能把矩阵数值和三维画面对应起来了，变换实验通过！',
+    rounds: [
+      { q: '齐次坐标中，表示「方向」的向量第四分量应该是多少？',
+        opts: ['0', '1', '-1', '任意值'], ans: 0,
+        why: '点写作 (x,y,z,1)，方向写作 (x,y,z,0)，这样平移矩阵不会改变方向。',
+        visual: '<div class="mg-cg-matrix">P = (x, y, z, <b>1</b>)<br>V = (x, y, z, <b>0</b>)</div>' },
+      { q: '列向量约定下，把点 P(1,0,0) 平移到 (4,0,0)，应使用哪个变换？',
+        opts: ['T(3,0,0)', 'R(90°)', 'S(2,2,2)', 'T(0,3,0)'], ans: 0,
+        why: '平移只作用于点的位置分量，T(3,0,0) 让 x 增加 3。',
+        visual: '<div class="mg-cg-cube" style="transform:translateX(48px) rotateX(12deg)"></div>' },
+      { q: '常用组合 M = T·R·S 中，最右侧的变换最先执行，这里最先执行的是？',
+        opts: ['缩放 S', '平移 T', '旋转 R', '三者同时'], ans: 0,
+        why: '矩阵从右往左作用于列向量，所以 S 先执行，再 R，最后 T。',
+        visual: '<div class="mg-cg-formula">p_world = T · R · S · p_local</div>' },
+      { q: '同一物体，M1=T·R·S 与 M2=R·T·S 的结果通常不同，根本原因是什么？',
+        opts: ['矩阵乘法不满足交换律', '平移矩阵不可逆', '旋转不改变位置', '缩放必须最后做'], ans: 0,
+        why: '矩阵乘法一般不满足交换律，改变顺序会改变最终的世界坐标。' },
+      { q: '父节点旋转 30°，子节点再局部旋转 45°，子节点的世界变换应如何计算？',
+        opts: ['M_world = M_parent · M_child', 'M_world = M_child · M_parent', '只看子节点', '两者相加'], ans: 0,
+        why: '层级场景中世界矩阵由父到左乘子节点的局部矩阵，父节点变化会传播到所有后代。',
+        visual: '<div class="mg-cg-tree">🌳 父 · 旋转30°<br>└─ 🧊 子 · 旋转45° → 世界旋转75°</div>' },
+      { q: '渲染循环中让物体匀速旋转，为什么要用 delta time？',
+        opts: ['让速度不依赖帧率', '让画面更亮', '减少 Draw Call', '让矩阵可逆'], ans: 0,
+        why: '用 dt 累加角度，60fps 与 30fps 下每秒转过的角度才一致。' },
+    ],
+  });
+}
 
-  // 球门（三格）+ 玩家控制的小手
-  const goal = h('div', 'mg-goal');
-  const cells = [];
-  for (let i = 0; i < 3; i++) { const c = h('div', 'mg-goal-cell'); goal.appendChild(c); cells.push(c); }
-  const keeper = h('div', 'mg-goal-keeper', '🧤');
-  goal.appendChild(keeper);
-  root.appendChild(goal);
-  root.appendChild(h('p', 'mg-maze-hint', '← → / A D 移动小手 · 也可以直接点球门格子'));
+/* ==================== 实验二：WebGL 管线排序 ==================== */
+function pipeline(root, done) {
+  return sequenceGame(root, done, {
+    title: '实验二 · 🧩 管线排序',
+    tip: '把顶点数据到帧缓冲的流程按正确顺序点出来，点错会提示当前该做哪一步。',
+    winMsg: '你已经能完整追踪顶点从 JavaScript 数组到屏幕像素的路径。',
+    steps: [
+      '准备交错顶点数据到 VBO',
+      'vertexAttribPointer 配置属性',
+      '顶点着色器输出 gl_Position',
+      '图元装配与裁剪',
+      '透视除法与视口映射',
+      '光栅化生成片元',
+      '片元着色器输出颜色',
+      '深度测试 / 混合后写入帧缓冲',
+    ],
+  });
+}
 
-  function moveKeeper(col) {
-    keeperCol = Math.max(0, Math.min(2, col));
-    keeper.style.left = `${(keeperCol + 0.5) / 3 * 100}%`;
+/* ==================== 实验三：相机与投影 ==================== */
+function camera(root, done) {
+  return quizGame(root, done, {
+    title: '实验三 · 🎥 投影判断',
+    tip: '观察矩阵、透视/正交、近远裁剪面、屏幕拾取。答对 5 题通关。',
+    pass: 50,
+    winTitle: '相机专家！',
+    winMsg: 'MVP 链路和视锥参数都难不住你，相机实验通过！',
+    rounds: [
+      { q: '观察矩阵 V 与相机世界矩阵 C 的关系是？',
+        opts: ['V = C⁻¹', 'V = C', 'V = C·C', 'V = -C'], ans: 0,
+        why: '观察矩阵把世界坐标变换到相机坐标，所以是相机世界变换的逆矩阵。' },
+      { q: '完整顶点变换链 p_clip = ? 的顺序正确的是？',
+        opts: ['P·V·M·p_local', 'M·V·P·p_local', 'V·P·M·p_local', 'P·M·V·p_local'], ans: 0,
+        why: '列向量约定下，先模型 M，再观察 V，最后投影 P：P·V·M·p_local。',
+        visual: '<div class="mg-cg-formula">p_clip = P · V · M · p_local</div>' },
+      { q: '让同样大小的物体沿视线方向排列，哪种投影下它们屏幕高度几乎不变？',
+        opts: ['正交投影', '透视投影', '两者都一样', '都不变'], ans: 0,
+        why: '正交投影没有近大远小，适合工程制图；透视投影才有深度感。',
+        visual: '<div class="mg-cg-frustum">▱ 正交　｜　 Pyramid 透视</div>' },
+      { q: 'near 设得过小（如 0.001）通常会带来什么问题？',
+        opts: ['深度缓冲精度下降，容易 Z-fighting', '画面一定更清晰', '物体被放大', '相机无法旋转'], ans: 0,
+        why: '深度值在近平面附近分配极不均匀，near 越小越浪费精度。' },
+      { q: '屏幕拾取时，像素坐标先要转换到什么空间？',
+        opts: ['NDC（归一化设备坐标）', '世界空间', '纹理空间', '相机空间'], ans: 0,
+        why: '先把 mouseX/mouseY 映射到 [-1,1] 的 NDC，再反投影出世界空间射线。' },
+      { q: 'Raycaster.setFromCamera 需要哪两个输入？',
+        opts: ['NDC 坐标和相机', '鼠标像素和场景', '物体和材质', '光源和法线'], ans: 0,
+        why: '它用相机与 NDC 坐标构造射线，再与场景对象求交并按距离排序。' },
+    ],
+  });
+}
+
+/* ==================== 实验四：三维模型表示 ==================== */
+function model(root, done) {
+  return matchGame(root, done, {
+    title: '实验四 · 🧊 表示配对',
+    tip: '把左侧的三维表示方法，与右侧最合适的应用场景配对。全部配对即通关。',
+    winMsg: '你已从精度、编辑、存储和渲染成本角度理解了各种表示方法的取舍。',
+    pairs: [
+      ['三角网格 Mesh', '游戏实时模型 / GPU 光栅化'],
+      ['Bezier 曲线', '字体轮廓 / 少量控制点造型'],
+      ['B 样条 / NURBS', '工业 CAD 复杂曲面'],
+      ['点云 Point Cloud', '3D 扫描与粒子数据'],
+      ['SDF / CSG', '布尔实体与平滑等值面'],
+      ['细分曲面 Subdivision', '平滑角色与电影模型'],
+    ],
+  });
+}
+
+/* ==================== 实验五：光照与 PBR ==================== */
+function lighting(root, done) {
+  return quizGame(root, done, {
+    title: '实验五 · 💡 材质判断',
+    tip: 'Lambert、Blinn-Phong、PBR、金属度/粗糙度、色调映射。答对 5 题通关。',
+    pass: 50,
+    winTitle: '光照工程师！',
+    winMsg: '你能从法线、光源和材质参数判断画面问题，光照实验通过！',
+    rounds: [
+      { q: 'Lambert 漫反射项与哪个量成正比？',
+        opts: ['max(0, n·l)', 'max(0, n·h)^s', '1/(n·v)', '纹理坐标 u'], ans: 0,
+        why: 'Lambert = kd·Li·max(0,n·l)，表面接收光能随入射角余弦变化。' },
+      { q: 'Blinn-Phong 高光中的半程向量 h 定义为？',
+        opts: ['normalize(l+v)', 'normalize(l-v)', 'l·v', 'cross(n,l)'], ans: 0,
+        why: 'h 是光线方向与视线方向的角平分线，高光为 pow(max(n·h,0), shininess)。' },
+      { q: 'PBR 金属度/粗糙度工作流中，metalness=1 的表面通常？',
+        opts: ['几乎没有漫反射，靠环境反射', '漫反射最强', '完全透明', '不受光照影响'], ans: 0,
+        why: '金属把入射光几乎全部转为镜面反射，没有典型的漫反射项。' },
+      { q: 'roughness 增大时，下面哪种描述正确？',
+        opts: ['高光变宽变暗，反射更模糊', '高光变窄变亮', '金属度自动变 0', '法线反向'], ans: 0,
+        why: '粗糙度越高，微表面越杂乱，高光分布越宽，环境反射越模糊。',
+        visual: '<div class="mg-cg-sphere rough"></div>' },
+      { q: 'HDR 渲染结果最终显示前一般要经过？',
+        opts: ['曝光 + 色调映射 + 编码到 sRGB', '直接输出线性值', '只做缩放', '只做深度测试'], ans: 0,
+        why: '线性 HDR 先曝光，再用 Reinhard/ACES 等色调映射压到可显示范围，最后编码到显示空间。' },
+      { q: '法线贴图的颜色纹理通常应如何标记？',
+        opts: ['保持线性，不做 sRGB 解码', '按 sRGB 解码', '当作深度图', '当作 alpha'], ans: 0,
+        why: '只有颜色纹理才从 sRGB 解码到线性；法线/粗糙度数据是数值，必须保持线性。' },
+    ],
+  });
+}
+
+/* ==================== 实验六：纹理与程序化着色器 ==================== */
+function texture(root, done) {
+  return quizGame(root, done, {
+    title: '实验六 · 🖼️ 采样判断',
+    tip: 'UV 寻址、过滤、MipMap、法线贴图 TBN、噪声和 SDF。答对 5 题通关。',
+    pass: 50,
+    winTitle: '着色器玩家！',
+    winMsg: '纹理参数和 GLSL 程序化效果都难不住你，实验六通过！',
+    rounds: [
+      { q: 'UV 超出 [0,1] 且希望纹理重复平铺，应选择哪种寻址？',
+        opts: ['RepeatWrapping', 'ClampToEdgeWrapping', 'MirroredRepeat', 'NearestFilter'], ans: 0,
+        why: 'Repeat 会取小数部分重复采样；Clamp 会把超出的 UV 钳在边缘。',
+        visual: '<div class="mg-cg-tex repeat"></div>' },
+      { q: '放大纹理时出现明显马赛克，最可能是用了哪种过滤？',
+        opts: ['NearestFilter', 'LinearFilter', 'LinearMipmapLinear', 'AnisotropicFilter'], ans: 0,
+        why: 'Nearest 取最近 texel，放大时呈块状；Linear 会在相邻 texel 间插值。' },
+      { q: '远处地面纹理出现摩尔纹，最有效的改善方式是？',
+        opts: ['启用 MipMap 三线性过滤', '换成 Nearest', '关闭深度测试', '降低模型面数'], ans: 0,
+        why: 'MipMap 预生成缩小版本，降低高频走样；三线性在相邻 Mip 层之间插值。' },
+      { q: '切线空间法线要变换到着色空间，需要用到什么矩阵？',
+        opts: ['TBN 矩阵', 'MVP 矩阵', '观察矩阵逆', '投影矩阵'], ans: 0,
+        why: 'n_world = TBN · (2·textureNormal - 1)，T/B/N 分别对应切线、副切线、法线。' },
+      { q: 'GLSL 中 smoothstep(edge-fwidth(d), edge+fwidth(d), d) 常用于？',
+        opts: ['SDF 边缘抗锯齿', '提高纹理分辨率', '生成 MipMap', '计算深度'], ans: 0,
+        why: 'fwidth 给出像素邻域的导数，用屏幕空间导数做平滑边缘，避免锯齿。' },
+      { q: '用 fBm 噪声做地形或火焰时，通常做法是？',
+        opts: ['叠加多层不同频率噪声', '只用一层 hash', '把噪声当深度缓冲', '关闭 uniform 更新'], ans: 0,
+        why: 'fBm 把 4~6 层噪声按频率递增、振幅递减叠加，得到自然细节。' },
+    ],
+  });
+}
+
+/* ==================== 实验七：沉浸式交互动画 ==================== */
+function animation(root, done) {
+  const scoreEl = header(root, '实验七 · 🎮 拾取挑战',
+    'WASD / 方向键移动，空格跳跃越过障碍。40 秒内收集 6 颗星星，注意不要撞墙！');
+  const hud = h('div', 'mg-cg-gamehud', '⭐ 0 / 6　⏱ 40s');
+  root.appendChild(hud);
+  const board = h('div', 'mg-cg-board');
+  root.appendChild(board);
+
+  const N = 7;
+  const walls = new Set(['1,1', '2,1', '3,1', '5,2', '5,3', '1,5', '2,5', '4,5']);
+  const target = 6;
+  let px = 0, py = 6, collected = 0, time = 40, jumping = false;
+  let stars = new Set();
+  const keys = new Set();
+  const timers = [];
+  let ended = false, cleanupCalled = false;
+
+  function keyOf(x, y) { return `${x},${y}`; }
+  function placeStars() {
+    stars = new Set();
+    while (stars.size < target) {
+      const x = Math.floor(Math.random() * N), y = Math.floor(Math.random() * N);
+      if (!walls.has(keyOf(x, y)) && !(x === px && y === py)) stars.add(keyOf(x, y));
+    }
   }
-  moveKeeper(1);
-  cells.forEach((c, i) => { c.onclick = () => { if (!resolved) moveKeeper(i); }; });
-
-  const keyHandler = (e) => {
-    if (won || resolved) return;
+  function render() {
+    board.innerHTML = '';
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const cell = h('div', 'mg-cg-cell');
+        const k = keyOf(x, y);
+        if (walls.has(k)) { cell.classList.add('wall'); cell.textContent = '🧱'; }
+        else if (x === px && y === py) { cell.classList.add('player'); cell.textContent = jumping ? '🦘' : '🧍'; }
+        else if (stars.has(k)) { cell.textContent = '⭐'; }
+        board.appendChild(cell);
+      }
+    }
+    hud.textContent = `⭐ ${collected} / ${target}　⏱ ${time}s`;
+  }
+  function finish(win) {
+    if (ended) return;
+    ended = true;
+    showEnd(root, win, win ? '收集完成！' : '时间到',
+      win ? '输入状态 + 时间驱动 + 碰撞约束都做到了，交互动画实验通过！'
+          : `收集了 ${collected}/${target} 颗星星，再试一次吧。空格可以跳过障碍。`,
+      () => animation(root, done), () => { cleanup(); done(false); });
+  }
+  const keyHandler = (down) => (e) => {
     const k = e.key.toLowerCase();
-    if (k === 'arrowleft' || k === 'a') { e.preventDefault(); moveKeeper(keeperCol - 1); }
-    else if (k === 'arrowright' || k === 'd') { e.preventDefault(); moveKeeper(keeperCol + 1); }
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    if (down) keys.add(k); else keys.delete(k);
   };
-  window.addEventListener('keydown', keyHandler);
+  const onDown = keyHandler(true), onUp = keyHandler(false);
+  window.addEventListener('keydown', onDown);
+  window.addEventListener('keyup', onUp);
+  const cleanup = () => {
+    if (cleanupCalled) return;
+    cleanupCalled = true;
+    window.removeEventListener('keydown', onDown);
+    window.removeEventListener('keyup', onUp);
+    timers.forEach(clearInterval);
+  };
 
-  function shoot() {
-    resolved = false;
-    const ip = shots[idx];
-    const col = Math.floor(Math.random() * 3);
-    info.innerHTML = `⚽ 来球 <b>${ip}</b> — <span style="color:#f56565">快移到这一格，别让它进门！</span>`;
-    const ball = h('div', 'mg-fly-ball', '⚽');
-    ball.style.left = `${(col + 0.5) / 3 * 100}%`;
-    ball.style.top = '-15%';
-    goal.appendChild(ball);
-    void ball.offsetWidth;
-    ball.style.transition = 'top 1.5s ease-in';
-    ball.style.top = '62%';
-    later(() => judge(ip, col, ball), 1550);
+  function tick() {
+    if (ended) return;
+    let nx = px, ny = py;
+    if (keys.has('a') || keys.has('arrowleft')) nx--;
+    if (keys.has('d') || keys.has('arrowright')) nx++;
+    if (keys.has('w') || keys.has('arrowup')) ny--;
+    if (keys.has('s') || keys.has('arrowdown')) ny++;
+    jumping = keys.has(' ');
+    nx = Math.max(0, Math.min(N - 1, nx));
+    ny = Math.max(0, Math.min(N - 1, ny));
+    if (!walls.has(keyOf(nx, ny)) || jumping) { px = nx; py = ny; }
+    const k = keyOf(px, py);
+    if (stars.has(k)) { stars.delete(k); collected += 1; setScore(scoreEl, collected * 10); beep(true); }
+    if (collected >= target) { render(); finish(true); return; }
+    time -= 0.12;
+    if (time <= 0) { render(); finish(false); return; }
+    render();
   }
 
-  function judge(ip, col, ball) {
-    resolved = true;
-    const blocked = keeperCol === col;           // 小手挡在球飞来的格子 = 阻止进球
-    beep(blocked);
-    if (blocked) score++;
-    setScore(sc, score);
-    ball.textContent = blocked ? '✨' : '🥅';
-    ball.classList.add(blocked ? 'mg-save-ok' : 'mg-save-miss');
-    info.innerHTML = blocked
-      ? `🧤 漂亮！<b>${ip}</b> 被挡出去了，球门守住！`
-      : `🥅 漏球！<b>${ip}</b> 进门了，快追上去挡住下一球！`;
-    idx++;
-    later(() => {
-      ball.remove();
-      if (idx >= shots.length) finish(); else shoot();
-    }, 780);
-  }
+  placeStars();
+  render();
+  timers.push(setInterval(tick, 120));
+  addQuit(root, done, cleanup);
+  return cleanup;
+}
 
-  function finish() {
-    won = score >= 6;
-    showEnd(root, won, won ? 'ACL 守门高手！' : '再守一次吧！',
-      `守门成功 ${score}/${shots.length} 球。${won ? '所有来球都被你挡在门外，城门守得牢牢的！' : '提示：看准足球飞向哪一格，提前把小手移过去挡住，别让它进门。'}`,
-      () => acl(root, done), () => done(won));
-  }
-
-  shoot();
-  return () => { window.removeEventListener('keydown', keyHandler); timers.forEach(clearTimeout); };
+/* ==================== 实验八：性能诊断 ==================== */
+function performance(root, done) {
+  return quizGame(root, done, {
+    title: '实验八 · 📊 瓶颈诊断',
+    tip: '根据指标变化判断 CPU / GPU 瓶颈，并选择正确的优化手段。答对 5 题通关。',
+    pass: 50,
+    winTitle: '性能侦探！',
+    winMsg: '你能用控制变量法定位瓶颈并给出合理优化，大作业性能审计稳了！',
+    rounds: [
+      { q: '90Hz VR 目标对应的帧时间预算约为？',
+        opts: ['11.1 ms', '16.7 ms', '13.9 ms', '33.3 ms'], ans: 0,
+        why: '1000/90 ≈ 11.1ms；60Hz≈16.7ms，72Hz≈13.9ms。',
+        visual: '<div class="mg-cg-bars"><i style="height:38%"></i><i style="height:55%"></i><i style="height:78%"></i><i style="height:100%"></i></div>' },
+      { q: '降低分辨率后帧时间明显下降，主要瓶颈更可能是？',
+        opts: ['GPU（像素/填充率）', 'CPU 脚本', '网络延迟', '磁盘 IO'], ans: 0,
+        why: '分辨率降低直接减少片元数量，若明显变快说明 GPU 像素阶段吃紧。' },
+      { q: 'renderer.info.render.calls 很高但三角形不多，优先优化手段是？',
+        opts: ['Instancing / 合批', '提高像素比', '增加后处理', '换成透明材质'], ans: 0,
+        why: 'Draw Call 多说明提交开销大，用 InstancedMesh 或合并静态几何能明显减少调用。' },
+      { q: '远处高面数模型仍然完整绘制，哪种技术最合适？',
+        opts: ['LOD + 视锥剔除', '提高阴影分辨率', '开启更多光源', '关闭深度测试'], ans: 0,
+        why: 'LOD 按距离换低模，视锥剔除跳过视野外对象，都能减少几何负担。' },
+      { q: '移除对象后画面正常但内存持续上涨，最可能忘记调用？',
+        opts: ['geometry/material/texture.dispose()', 'renderer.render()', 'requestAnimationFrame()', 'updateMatrix()'], ans: 0,
+        why: 'Three.js 不会自动释放 GPU 资源，移除对象后需要手动 dispose。' },
+      { q: '为什么只看平均 FPS 不足以描述 VR 卡顿？',
+        opts: ['偶发长帧会造成明显顿挫，需看 P95 帧时间', 'FPS 越高越好', '平均 FPS 无法测量', 'VR 不看帧率'], ans: 0,
+        why: '平均值会被大量短帧掩盖掉少数长帧，P95/P99 更能反映卡顿体验。' },
+    ],
+  });
 }
 
 /* ==================== 导出 ==================== */
 export const MINIGAMES = {
-  topology, commands, vlan, ip, routing, dhcp, dns, acl,
+  transform, pipeline, camera, model, lighting, texture, animation, performance,
 };
 
 export const GAME_META = {
-  topology: { name: '🌐 网络打地鼠', desc: '限时点中正确的网络设备' },
-  commands: { name: '🔗 暗号连连看', desc: '把经典暗号的上句和下句配对消除' },
-  vlan:     { name: '🧺 VLAN 分拣员', desc: '接住掉落的数据包到正确的桶' },
-  ip:       { name: '🐑 IP 羊了个羊', desc: '三层叠牌三消，凑齐 3 张相同网段' },
-  routing:  { name: '🧭 路由迷宫', desc: '用方向键走出迷宫找到路由器' },
-  dhcp:     { name: '💧 DHCP 接水大作战', desc: '移动水桶按 DORA 顺序接水滴，躲开干扰包' },
-  dns:      { name: '🌸 花朵消消乐', desc: '翻牌找出相同的花朵' },
-  acl:      { name: '🧤 ACL 守门员', desc: '移动小手挡住每个足球，不让进球门' },
+  transform:   { name: '🔧 变换控制台', desc: '齐次坐标、TRS 顺序与层级矩阵配对挑战' },
+  pipeline:    { name: '🧩 管线排序', desc: '把顶点数据到帧缓冲的渲染流程按顺序复原' },
+  camera:      { name: '🎥 投影判断', desc: '观察矩阵、透视正交、裁剪面与屏幕拾取' },
+  model:       { name: '🧊 表示配对', desc: '网格、曲线曲面、点云与 SDF 的应用场景配对' },
+  lighting:    { name: '💡 材质判断', desc: 'Lambert、Blinn-Phong、PBR 与色调映射判断' },
+  texture:     { name: '🖼️ 采样判断', desc: '寻址、过滤、MipMap、TBN 与 SDF 着色器' },
+  animation:   { name: '🎮 拾取挑战', desc: 'WASD 移动、空格跳跃，收集星星避开障碍' },
+  performance: { name: '📊 瓶颈诊断', desc: '用帧时间与 Draw Call 数据判断性能瓶颈' },
 };

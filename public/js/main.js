@@ -1,5 +1,5 @@
 /**
- * 网络小镇 · 主程序
+ * 图形学小镇 · 主程序
  * 串联场景、着色器、玩家、交互、联机与数据持久化
  */
 import * as THREE from 'three';
@@ -39,7 +39,7 @@ async function boot() {
   ui.showLoading(45, '正在生成小镇建筑…');
   await frame();
   town = buildTown(sceneCtx.scene);
-  ui.showLoading(85, '正在连接网络世界…');
+  ui.showLoading(85, '正在连接图形小镇…');
   await frame();
 
   net = new NetworkClient();
@@ -83,7 +83,7 @@ function onLogin(name) {
   // 预填上次昵称
   document.getElementById('name-input').value = localStorage.getItem('pt_name') || '';
   started = true;
-  ui.toast(`欢迎来到网络小镇，${name}！`);
+  ui.toast(`欢迎来到图形学小镇，${name}！`);
 }
 
 function applyProgress() {
@@ -177,7 +177,7 @@ function bindNetwork() {
     ui.hideRelay();
     relayTargetId = null;
     if (msg.winner) ui.toast(`🏁 ${msg.winner} 抢送成功，获得 ${msg.reward} 金币！`);
-    else ui.toast('⏰ 紧急数据包超时，本次流局');
+    else ui.toast('⏰ 紧急渲染任务超时，本次流局');
   });
 
   net.on('disconnected', () => ui.toast('⚠️ 连接断开，正在重连…'));
@@ -198,7 +198,7 @@ function addRemote(p) {
 function onRelayStart(msg) {
   ui.showRelay(msg);
   relayTargetId = msg.landmark;
-  ui.toast(`📦 紧急数据包！目标：${msg.landmark}`);
+  ui.toast(`📦 紧急渲染任务！目标：${msg.landmark}`);
 }
 
 /* ==================== 交互 ==================== */
@@ -212,7 +212,7 @@ function tryInteract() {
   // 竞速优先：若当前地标是竞速目标，直接抢送
   if (relayTargetId === nearby.name) {
     net.claimRelay(nearby.name);
-    ui.toast(`📦 已抢送数据包至 ${nearby.name}！`);
+    ui.toast(`📦 已送达渲染样本至 ${nearby.name}！`);
     return;
   }
   if (player.completed.includes(nearby.id)) {
@@ -300,7 +300,7 @@ function loop() {
       if (best) {
         const isRelay = relayTargetId === best.name;
         const hint = best.isCore ? `重置挑战进度（按 R 或 E） · ${best.name}`
-          : isRelay ? `抢送数据包 → ${best.name}` : `玩小游戏 · ${best.name}`;
+          : isRelay ? `送达渲染样本 → ${best.name}` : `玩小游戏 · ${best.name}`;
         ui.showInteract(hint);
       } else ui.hideInteract();
     }

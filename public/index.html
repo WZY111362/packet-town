@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>网络小镇 · 数据包快递员</title>
+  <title>图形学小镇 · 渲染探险家</title>
   <link rel="stylesheet" href="./css/style.css" />
   <link rel="stylesheet" href="./css/minigames.css" />
   <script type="importmap">
@@ -21,11 +21,11 @@
     <!-- 加载画面 -->
     <div id="loading" class="screen">
       <div class="loading-card">
-        <div class="loading-logo">🌐</div>
-        <h1>网络小镇</h1>
-        <p class="subtitle">数据包快递员 · Packet Courier</p>
+        <div class="loading-logo">🧊</div>
+        <h1>图形学小镇</h1>
+        <p class="subtitle">渲染探险家 · Graphics Explorer</p>
         <div class="loading-bar"><div id="loading-fill"></div></div>
-        <p id="loading-text">正在构建网络世界…</p>
+        <p id="loading-text">正在构建三维图形世界…</p>
       </div>
     </div>
 
@@ -38,18 +38,18 @@
       <div class="cover-content">
         <div class="cover-logo-wrap">
           <div class="cover-logo-ring"></div>
-          <div class="cover-logo">🌐</div>
+          <div class="cover-logo">🧊</div>
         </div>
-        <h1 class="cover-title">网络小镇</h1>
-        <p class="cover-en">PACKET COURIER</p>
-        <p class="cover-slogan">穿梭 3D 网络世界，闯过 8 大实验关卡，成为网络大师！</p>
+        <h1 class="cover-title">图形学小镇</h1>
+        <p class="cover-en">GRAPHICS EXPLORER</p>
+        <p class="cover-slogan">穿梭 3D 图形世界，闯过 8 大实验关卡，成为图形学大师！</p>
         <div class="cover-landmarks">
-          <span title="拓扑塔">🌐</span><span title="命令市集">🔗</span><span title="VLAN花园">🧺</span>
-          <span title="IP街区">🐑</span><span title="路由车站">🧭</span><span title="DHCP喷泉">💧</span>
-          <span title="DNS钟楼">🌸</span><span title="ACL城门">🧤</span>
+          <span title="变换塔">🔧</span><span title="管线工坊">🧩</span><span title="相机剧场">🎥</span>
+          <span title="模型工坊">🧊</span><span title="光照展厅">💡</span><span title="纹理实验室">🖼️</span>
+          <span title="动画乐园">🎮</span><span title="性能诊室">📊</span>
         </div>
         <div class="cover-tags">
-          <span>🕹️ 3D 自由探索</span><span>🧩 8 款趣味小游戏</span><span>🌍 多人联机</span><span>📦 紧急竞速</span>
+          <span>🕹️ 3D 自由探索</span><span>🧩 8 大图形学实验</span><span>🌍 多人联机</span><span>🚀 紧急竞速</span>
         </div>
         <div class="cover-btns">
           <button id="cover-enter-btn" class="cover-enter-btn">进入小镇 <span>▸</span></button>
@@ -61,10 +61,10 @@
     <!-- 登录画面 -->
     <div id="login" class="screen hidden">
       <div class="login-card">
-        <div class="login-logo">🌐</div>
-        <h1>网络小镇</h1>
-        <p class="subtitle">基于《计算机网络》实验指导书的 3D 联机小游戏</p>
-        <label for="name-input">你的快递员昵称</label>
+        <div class="login-logo">🧊</div>
+        <h1>图形学小镇</h1>
+        <p class="subtitle">基于《计算机图形学》实验指导书的 3D 联机互动游戏</p>
+        <label for="name-input">你的探险家昵称</label>
         <input id="name-input" type="text" maxlength="12" placeholder="输入昵称" autocomplete="off" />
         <button id="login-btn">进入小镇</button>
         <p class="hint">WASD 移动 · 靠近地标按 E 挑战 · Enter 聊天</p>
@@ -74,7 +74,7 @@
     <!-- HUD -->
     <div id="hud" class="hidden">
       <div id="hud-left" class="panel">
-        <div class="player-name" id="hud-name">快递员</div>
+        <div class="player-name" id="hud-name">探索者</div>
         <div class="stats-row">
           <span class="stat"><span class="icon">🪙</span> <b id="hud-coins">0</b></span>
           <span class="stat"><span class="icon">⭐</span> <b id="hud-xp">0</b></span>
@@ -103,9 +103,9 @@
 
       <!-- 竞速横幅 -->
       <div id="relay-banner" class="hidden">
-        <div class="relay-icon">📦</div>
+        <div class="relay-icon">🚀</div>
         <div class="relay-body">
-          <div class="relay-title">紧急数据包！</div>
+          <div class="relay-title">紧急渲染任务！</div>
           <div class="relay-desc">目标：<b id="relay-target">—</b> · 奖励 <b id="relay-reward">0</b> 🪙</div>
           <div class="relay-timer"><div id="relay-timer-fill"></div></div>
         </div>
