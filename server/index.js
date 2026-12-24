@@ -1,5 +1,5 @@
 /**
- * 图形学小镇服务器
+ * 网络小镇服务器
  * Express 静态服务 + REST API + WebSocket 实时联机
  */
 import express from 'express';
@@ -238,6 +238,6 @@ setInterval(() => { if (!relay) startRelay(); }, 150000);
 /* ================= 启动 ================= */
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🏙️  图形学小镇服务器已启动: http://localhost:${PORT}`);
+  console.log(`🏙️  网络小镇服务器已启动: http://localhost:${PORT}`);
   console.log(`📡  WebSocket 联机地址: ws://localhost:${PORT}/ws`);
 });

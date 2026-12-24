@@ -1,14 +1,14 @@
 {
   "name": "packet-town",
   "version": "1.0.0",
-  "description": "图形学小镇 · 渲染探险家 —— 基于《计算机图形学》实验指导书的 3D 联机互动游戏",
+  "description": "网络小镇 · 数据包快递员 —— 基于《计算机网络》实验指导书的 3D 联机教学小游戏",
   "main": "server/index.js",
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js"
   },
-  "keywords": ["three.js", "webgl", "shader", "websocket", "sqlite", "计算机图形学", "game"],
+  "keywords": ["three.js", "webgl", "shader", "websocket", "sqlite", "计算机网络", "game"],
   "license": "MIT",
   "dependencies": {
     "express": "^4.21.2",

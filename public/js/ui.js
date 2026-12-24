@@ -4,14 +4,14 @@
 
 /** 8 个小游戏的封面文案：实验编号 + 玩法要点 */
 const MG_COVERS = {
-  transform:   { lab: '实验一 · 三维变换', points: ['齐次坐标与 TRS 矩阵', '判断变换顺序和层级传播', '答对 5 题即可通关'] },
-  pipeline:    { lab: '实验二 · 渲染管线', points: ['顶点数据配置与着色器', '图元装配、光栅化到帧缓冲', '按正确顺序点出流程'] },
-  camera:      { lab: '实验三 · 相机投影', points: ['观察矩阵与 MVP 链路', '透视/正交、near/far 与拾取', '答对 5 题即可通关'] },
-  model:       { lab: '实验四 · 模型表示', points: ['网格、曲线曲面与细分', '点云、SDF 与 CSG', '左右两栏两两配对'] },
-  lighting:    { lab: '实验五 · 光照 PBR', points: ['Lambert / Blinn-Phong / PBR', '金属度、粗糙度与色调映射', '答对 5 题即可通关'] },
-  texture:     { lab: '实验六 · 纹理着色器', points: ['寻址、过滤与 MipMap', 'TBN 法线贴图与 SDF', '答对 5 题即可通关'] },
-  animation:   { lab: '实验七 · 交互动画', points: ['WASD 移动小人', '空格跳跃越过障碍', '40 秒收集 6 颗星星'] },
-  performance: { lab: '实验八 · 性能诊断', points: ['帧时间、Draw Call 与 P95', '判断 CPU / GPU 瓶颈', '选出正确的优化手段'] },
+  topology: { lab: '实验一 · 网络设备', points: ['看清右下角指定的设备', '敲中冒头的小地鼠', '限时 20 秒，敲错扣分'] },
+  commands: { lab: '实验二 · 经典暗号', points: ['先点左边暗号上句', '再点右边接得上的下句', '6 组全部连起来'] },
+  vlan:     { lab: '实验三 · VLAN', points: ['数据包会从天上掉下来', '接住并投进同色的桶', '别投错颜色哦'] },
+  ip:       { lab: '实验四 · IP 子网', points: ['点顶层牌放进 7 格槽位', '凑齐 3 张相同网段消除', '槽位满了就失败'] },
+  routing:  { lab: '实验五 · 路由', points: ['方向键 / WASD 控制', '带数据包走出迷宫', '找到绿色路由器出口'] },
+  dhcp:     { lab: '实验六 · DHCP', points: ['移动水桶接住水滴', '按 DORA 四步顺序接', '躲开干扰包'] },
+  dns:      { lab: '实验七 · DNS', points: ['翻开卡片记住花朵', '找出两朵相同的消除', '全部配对即通关'] },
+  acl:      { lab: '实验八 · ACL', points: ['足球会自动射向球门', '移动小手挡住来球', '一个都别让它进门'] },
 };
 
 export class UI {
@@ -52,7 +52,7 @@ export class UI {
     this.el('login').classList.remove('hidden');
     const input = this.el('name-input');
     const go = () => {
-      const name = input.value.trim() || `探索者${Math.floor(Math.random() * 900 + 100)}`;
+      const name = input.value.trim() || `快递员${Math.floor(Math.random() * 900 + 100)}`;
       this.el('login').classList.add('hidden');
       this.el('hud').classList.remove('hidden');
       onLogin(name);
@@ -103,7 +103,7 @@ export class UI {
     ).join('');
     this.openModal(`
       <h2>${landmark.name} · 挑战</h2>
-      <div class="modal-sub">答对即可获得「${landmark.name}」实验认证 + 🪙60 + ⭐30</div>
+      <div class="modal-sub">答对即可获得「${landmark.name}」网络认证 + 🪙60 + ⭐30</div>
       <div class="modal-question">${challenge.q}</div>
       <div class="options">${opts}</div>
       <div class="modal-footer"><button class="btn btn-secondary" id="modal-cancel">离开</button></div>
@@ -191,7 +191,7 @@ export class UI {
         <div class="gv-confetti">🎉 🎊 ✨ 🏆 🎈 🌟 🎉 🎊 ✨ 🏆 🎈 🌟</div>
         <div class="gv-icon">🏆</div>
         <div class="gv-title">挑战成功</div>
-        <div class="gv-sub">恭喜 <b>${escapeHtml(name)}</b>，集齐 8 枚认证，成为 <b>图形学大师</b>！</div>
+        <div class="gv-sub">恭喜 <b>${escapeHtml(name)}</b>，集齐 8 枚认证，成为 <b>网络大师</b>！</div>
         <div class="gv-stats">
           <div class="gv-stat"><span>🪙</span><b>${coins}</b><small>金币</small></div>
           <div class="gv-stat"><span>⭐</span><b>${xp}</b><small>经验</small></div>
@@ -228,7 +228,7 @@ export class UI {
         <span class="lb-score">⭐ ${p.xp} · 🪙 ${p.coins} · 🏅 ${p.challenges}/8</span>
       </div>`).join('') : '<p style="color:#9fb3c8;text-align:center">还没有玩家上榜，快去挑战吧！</p>';
     this.openModal(`
-      <h2>🏆 图形学大师排行榜</h2>
+      <h2>🏆 网络大师排行榜</h2>
       <div class="modal-sub">按经验值排名 · 数据实时同步自服务器</div>
       ${rows}
       <div class="modal-footer"><button class="btn btn-secondary" id="lb-close">关闭</button></div>
@@ -239,10 +239,10 @@ export class UI {
   openHelp() {
     this.openModal(`
       <h2>❓ 探索指南</h2>
-      <div class="modal-sub">成为图形学大师，集齐 8 枚认证徽章</div>
-      <div class="help-section"><h3>🎮 操作</h3><p>W A S D 移动 · 鼠标右键拖拽旋转视角 · 滚轮缩放 · 靠近地标按 E 挑战 · 靠近中心图形核心按 R 重置进度 · Enter 聊天</p></div>
-      <div class="help-section"><h3>🏅 玩法</h3><p>小镇中有 8 个地标，对应《计算机图形学》实验一到实验八。每个地标都有一个互动关卡（变换控制台、管线排序、投影判断、表示配对、材质判断、采样判断、拾取挑战、瓶颈诊断），通关获得认证、金币与经验。集齐 8 个认证即可成为图形学大师！</p></div>
-      <div class="help-section"><h3>🚀 紧急渲染任务</h3><p>全服会不定时发布竞速任务，第一个到达指定地标的玩家可获得大量金币奖励。留意屏幕顶部的横幅！</p></div>
+      <div class="modal-sub">成为网络大师，集齐 8 枚认证徽章</div>
+      <div class="help-section"><h3>🎮 操作</h3><p>W A S D 移动 · 鼠标右键拖拽旋转视角 · 滚轮缩放 · 靠近地标按 E 挑战 · 靠近中心数据小球按 R 重置进度 · Enter 聊天</p></div>
+      <div class="help-section"><h3>🏅 玩法</h3><p>小镇中有 8 个地标，对应《计算机网络》实验一到实验八。每个地标都有一个好玩的小游戏（打地鼠、连连看、分拣、迷宫、花朵消除……），通关获得认证、金币与经验。集齐 8 个认证即可成为网络大师！</p></div>
+      <div class="help-section"><h3>📦 紧急数据包</h3><p>全服会不定时发布竞速任务，第一个到达指定地标的玩家可获得大量金币奖励。留意屏幕顶部的横幅！</p></div>
       <div class="help-section"><h3>🌐 联机</h3><p>多开浏览器窗口即可看到其他玩家。聊天框输入 /name 昵称 可改名。</p></div>
       <div class="modal-footer"><button class="btn" id="help-close">明白了</button></div>
     `);

@@ -14,7 +14,7 @@ export function colorForId(id) {
   return COLORS[h % COLORS.length];
 }
 
-/** 生成一个卡通探险家模型 */
+/** 生成一个卡通快递员模型 */
 export function createAvatar(color, name, isSelf = false) {
   const g = new THREE.Group();
   const m = (c, opts = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...opts });
@@ -36,7 +36,7 @@ export function createAvatar(color, name, isSelf = false) {
   const eyeR = eyeL.clone(); eyeR.position.x = 0.22;
   g.add(eyeL, eyeR);
 
-  // 帽子（探险家标志）
+  // 帽子（快递员标志）
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.66, 0.3, 16), m(isSelf ? '#2c7a7b' : '#2d3748'));
   cap.position.y = 2.85; cap.castShadow = true;
   g.add(cap);
@@ -44,7 +44,7 @@ export function createAvatar(color, name, isSelf = false) {
   brim.position.set(0, 2.72, -0.45);
   g.add(brim);
 
-  // 背包（实验器材包）
+  // 背包（数据包）
   const pack = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.9, 0.5), m('#805ad5', { emissive: '#805ad5', emissiveIntensity: 0.15 }));
   pack.position.set(0, 1.3, 0.6); pack.castShadow = true;
   g.add(pack);

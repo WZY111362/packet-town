@@ -162,14 +162,14 @@ export function buildTown(scene) {
 
   /* ---------- 8 大地标 ---------- */
   const defs = [
-    { id: 'transform',   name: '变换塔', color: '#4fd1c5', build: buildTopologyTower },
-    { id: 'pipeline',    name: '管线工坊', color: '#68d391', build: buildCommandMarket },
-    { id: 'camera',      name: '相机剧场', color: '#f6ad55', build: buildVLANGarden },
-    { id: 'model',       name: '模型工坊', color: '#fc8181', build: buildIPStreet },
-    { id: 'lighting',    name: '光照展厅', color: '#9f7aea', build: buildRoutingStation },
-    { id: 'texture',     name: '纹理实验室', color: '#63b3ed', build: buildDHCPFountain },
-    { id: 'animation',   name: '动画乐园', color: '#f6e05e', build: buildDNSClocktower },
-    { id: 'performance', name: '性能诊室', color: '#fc8181', build: buildACLGate },
+    { id: 'topology', name: '拓扑塔', color: '#4fd1c5', build: buildTopologyTower },
+    { id: 'commands', name: '命令市集', color: '#68d391', build: buildCommandMarket },
+    { id: 'vlan',     name: 'VLAN花园', color: '#f6ad55', build: buildVLANGarden },
+    { id: 'ip',       name: 'IP街区', color: '#fc8181', build: buildIPStreet },
+    { id: 'routing',  name: '路由车站', color: '#9f7aea', build: buildRoutingStation },
+    { id: 'dhcp',     name: 'DHCP喷泉', color: '#63b3ed', build: buildDHCPFountain },
+    { id: 'dns',      name: 'DNS钟楼', color: '#f6e05e', build: buildDNSClocktower },
+    { id: 'acl',      name: 'ACL城门', color: '#fc8181', build: buildACLGate },
   ];
 
   defs.forEach((def, i) => {
@@ -252,7 +252,7 @@ export function buildTown(scene) {
 
   // 中心数据核心：靠近后按 R / E 重置挑战进度
   interactables.push({
-    id: 'core', name: '图形核心', color: '#4fd1c5', isCore: true,
+    id: 'core', name: '数据核心', color: '#4fd1c5', isCore: true,
     position: new THREE.Vector3(0, 0, 0), radius: 8,
   });
 
